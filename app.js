@@ -31,7 +31,7 @@ dac:o(['id','t','tema','discs','fases','prazo','estado','pct','nota'],[['d1','t1
 notas:o(['id','t','cat','texto'],[['n1','t1','Direção de Turma','Atualizar contactos dos encarregados de educação.'],['n2','t1','Ideia solta','Propor quiz de segurança digital no final do período.']]),
 escola:o(['id','data','titulo'],[['e3','2027-05-12','Dia da Escola (exemplo)']])}}
 let S=window.VAULT?VAULT.data:null;if(!S||!S.turmas)S=seed();
-const save=()=>{if(window.VAULT)VAULT.save(S)};
+const save=()=>{sySaved();if(window.VAULT)VAULT.save(S)};
 const TODAY=iso(new Date());let hp=null,view='inicio',mes=TODAY.slice(0,7),sel=TODAY,pd=TODAY,Q={},F={};
 const tn=id=>(S.turmas.find(t=>t.id===id)||{}).nome,an=id=>(S.alunos.find(a=>a.id===id)||{}).nome||'—';
 const mine=k=>S[k].filter(x=>x.t===curT()&&!(k==='alunos'&&x.saida));
@@ -113,7 +113,7 @@ function hdrP(){const P=S.perfil,n=P.nome.trim().split(' ')[0];$('#h1').textCont
 function msHTML(){const y=sy();return`<button data-a="ms:${TODAY.slice(0,7)}" aria-current="false">Mês atual</button>`+[9,10,11,12,1,2,3,4,5,6,7,8].map(m=>{const yy=m>=9?y:y+1,v=yy+'-'+p(m);return`<button data-a="ms:${v}" aria-current="${v===mes}">${MN[m-1]} <span class="mu">${yy}</span></button>`}).join('')}
 function pfFields(){const P=PF,A=ANOS();if(!A.includes(P.ano))A.push(P.ano);A.sort();return`<label>Como te chamas?<input name="pf_nome" value="${esc(P.nome)}" autocomplete="name" placeholder="O teu nome"></label><fieldset class="fs"><legend>Em que ciclos ou níveis dás aulas? Podes escolher vários.</legend>${NIV.map(n=>`<label class="ck"><input type="checkbox" name="pf_niv" value="${n}" ${P.niveis.includes(n)?'checked':''}>${n}</label>`).join('')}</fieldset><div class="wpro">${proHTML(P)}</div><label>Duração de cada tempo letivo no teu agrupamento<select name="pf_dur">${[45,50,60,90,100].map(n=>`<option value="${n}" ${n===(+P.dur||50)?'selected':''}>${n} minutos</option>`).join('')}</select></label><label>Ano letivo atual<select name="pf_ano">${A.map(a=>`<option ${a===P.ano?'selected':''}>${a}</option>`).join('')}</select></label>`}
 function temaList(){return TEMAS.map(t=>{const c=t.c;return`<label class="tmo"><input type="radio" name="tema" value="${t.id}" ${S.tema===t.id?'checked':''}><div class="tmb" style="background:${c.bg};color:${c.tx};border-color:${c.bd}"><b style="font-family:'${t.fh}';font-size:19px;font-weight:600">${t.n}</b><span style="display:block;font-family:'${t.fb}';font-size:14px;color:${c.mu}">${t.d}</span><span aria-hidden="true"><i style="background:${c.card}"></i><i style="background:${c.lav}"></i><i style="background:${c.btn}"></i></span></div></label>`}).join('')}
-function cfgOpen(){if(window.VAULT&&$('#seg'))$('#seg').innerHTML=segHTML();PF=S.perfil;$('#pf').innerHTML=pfFields();$('#tms').innerHTML=temaList();$('#cfg').showModal()}
+function cfgOpen(){if(window.VAULT&&$('#seg'))$('#seg').innerHTML=segHTML();if(window.VAULT&&$('#syn')){$('#syn').innerHTML=synHTML();syPrep()}PF=S.perfil;$('#pf').innerHTML=pfFields();$('#tms').innerHTML=temaList();$('#cfg').showModal()}
 function showWel(on,ed){document.body.classList.toggle('onb',on);if(!on){window.scrollTo(0,0);return}PF={...S.perfil,niveis:[...S.perfil.niveis],turmas:S.turmas.map(t=>({...t}))};
 $('#wel').innerHTML=`<div class="wc"><h1>${ed?'O teu perfil e as tuas turmas':'Olá! Vamos preparar o teu planner'}</h1><p class="mu">${ed?'Muda o que precisares. Nada fica guardado até carregares em Guardar.':'Responde a estas perguntas para o planner ficar com a tua cara. Só aparecem esta vez e podes mudar tudo mais tarde em Definições.'}</p><form id="wf">${pfFields()}<h2 style="margin-top:24px;font-size:20px">As tuas turmas</h2><p class="mu">Diz quantas turmas tens e, para cada uma, o ciclo e o ano.${ed?'':' Deixámos as turmas de exemplo preenchidas: troca-as pelas tuas.'}</p><label>Quantas turmas tens este ano?<input type="number" id="wn" min="1" max="20" value="${PF.turmas.length}" style="display:block;max-width:120px;margin-top:4px"></label><div id="wt">${rowsHTML()}</div>${ed?'':`<h2 style="margin-top:24px;font-size:20px">Tema</h2><p class="mu">Escolhe o aspeto de que mais gostas.</p><div class="tmg">${temaList()}</div>`}<p id="wfe" class="mu" role="alert"></p><div class="ac"><button class="b">${ed?'Guardar':'Entrar no planner'}</button>${ed?'<button class="g" type="button" data-a="welx">Cancelar</button>':''}</div></form></div>`;
 $('#wf').onsubmit=e=>{e.preventDefault();const er=m=>{$('#wfe').textContent=m};if(!PF.nome.trim()){er('Escreve o teu nome para continuar.');$('#wf [name=pf_nome]').focus();return}if(!PF.niveis.length){er('Escolhe pelo menos um ciclo ou nível.');return}wh();const bad=PF.turmas.findIndex(t=>!t.nome);if(bad>-1){er('Falta o nome da turma '+(bad+1)+'.');document.querySelectorAll('#wt [data-tw]')[bad].querySelector('[name=nome]').focus();return}
@@ -473,6 +473,7 @@ else if(a==='tnew')form('tarefas',null,{data:TODAY,t:k||'',prio:'Normal'});
 else if(a==='anew')form(k,null,{aluno:AL,data:TODAY});else if(a==='foco')document.body.classList.toggle('foco');else if(a==='close')$('#dlg').close();
 else if(a==='cfg')cfgOpen();
 else if(a==='cfgx')$('#cfg').close();
+else if(/^sy/.test(a)&&syAct(a));
 else if(a==='lock')VAULT.lock();
 else if(a==='bkexp')bkExp();
 else if(a==='bkimp')bkImp();
@@ -510,3 +511,122 @@ else if(t.id==='wn'){const n=Math.round(+t.value);if(!(n>=1&&n<=20))return;wh();
 else if(t.name==='pf_nome'){PF.nome=t.value;if(PF===S.perfil){save();hdrP()}}
 else if(t.dataset.r){const x=S.temas.find(i=>i.id===t.dataset.r);x.pct=+t.value;$('#pc-'+x.id).textContent=x.pct+'%';t.previousElementSibling.previousElementSibling.firstElementChild.style.width=x.pct+'%';save()}});
 applyTema();if(S.perfil.done)ajustaMes();R();if(!S.perfil.done)showWel(true);
+/* ——— sincronização automática entre aparelhos (Firebase; tudo cifrado no aparelho antes de sair) ——— */
+var SYN=null;
+const SY_LOCAL=new Set(['cur','todas','tema','_sync']),SY_MAPS=new Set(['pres','planT']),SY_FB='13.2.0',SY_CH=800000,SY_IT=600000;
+const syB64=u=>{const a=new Uint8Array(u);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)},syU8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function syHash(s){let h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 4294967296*(2097151&h2)+(h1>>>0)||1}
+/* cada registo (aluno, aula, presença…) é uma entrada própria: duas pessoas… quer dizer, dois aparelhos a mexer em coisas diferentes nunca se atropelam */
+function syEnt(){const E={};for(const k of Object.keys(S)){if(SY_LOCAL.has(k))continue;const v=S[k];if(v===undefined)continue;
+ if(Array.isArray(v)&&v.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id)){E[k+'\x00']='"a"';v.forEach(x=>{E[k+'\x01'+x.id]=JSON.stringify(x)})}
+ else if(SY_MAPS.has(k)&&v&&typeof v==='object'&&!Array.isArray(v)){E[k+'\x00']='"m"';for(const s in v)if(v[s]!==undefined)E[k+'\x02'+s]=JSON.stringify(v[s])}
+ else E[k+'\x00']=JSON.stringify({v})}return E}
+function syTouch(){const Y=S._sync;if(!Y||!Y.sk)return false;const E=syEnt(),m=Y.m||(Y.m={}),t=Math.max(Date.now(),(Y.hi||0)+1);let ch=false;
+ for(const k in E){const h=syHash(E[k]);if(!m[k]||m[k][0]!==h){m[k]=[h,t];ch=true}}
+ for(const k in m)if(m[k][0]!==0&&!(k in E)){m[k]=[0,t];ch=true}
+ if(ch){Y.dirty=true;Y.hi=t}return ch}
+function syLocal(){const Y=S._sync,E=syEnt(),L={};for(const k in Y.m)L[k]=[Y.m[k][1],Y.m[k][0]===0?null:(E[k]??null)];return L}
+function syMerge(L,Rm){const M={};for(const k of new Set([...Object.keys(L),...Object.keys(Rm)])){const a=L[k],b=Rm[k];M[k]=!a?b:!b?a:a[0]>b[0]?a:b[0]>a[0]?b:((a[1]||'')>=(b[1]||'')?a:b)}return M}
+function syPrune(M){const lim=Date.now()-180*864e5;for(const k in M)if(M[k][1]===null&&M[k][0]<lim)delete M[k];return M}
+function syEq(A,B){const ka=Object.keys(A);if(ka.length!==Object.keys(B).length)return false;return ka.every(k=>B[k]&&B[k][0]===A[k][0]&&B[k][1]===A[k][1])}
+function syBuild(M){const K={},A={},P={};for(const k in M){const v=M[k][1];if(v===null)continue;const i=k.search(/[\x00-\x02]/);if(i<0)continue;const b=k.slice(0,i),c=k.charCodeAt(i);let x;try{x=JSON.parse(v)}catch(e){continue}
+  if(c===0)K[b]=x;else if(c===1)(A[b]=A[b]||[]).push(x);else(P[b]=P[b]||{})[k.slice(i+1)]=x}
+ const keep={},old={};SY_LOCAL.forEach(k=>{if(k in S)keep[k]=S[k]});for(const k of Object.keys(S)){old[k]=S[k];delete S[k]}
+ for(const b in K){const kd=K[b];if(kd==='a'){const pos=new Map((Array.isArray(old[b])?old[b]:[]).map((x,i)=>[x&&x.id,i]));S[b]=(A[b]||[]).map((x,i)=>[x,pos.has(x.id)?pos.get(x.id):1e9+i]).sort((p,q)=>p[1]-q[1]).map(p=>p[0])}else if(kd==='m')S[b]=P[b]||{};else if(kd&&typeof kd==='object')S[b]=kd.v}
+ for(const b in A)if(!(b in S))S[b]=A[b];for(const b in P)if(!(b in S))S[b]=P[b];
+ Object.assign(S,keep);if(!Array.isArray(S.turmas))S.turmas=[];if(S.cur!=='doc'&&!S.turmas.some(t=>t.id===S.cur))S.cur=(S.turmas[0]||{}).id||'doc'}
+/* aplica o resultado da fusão; devolve true se os dados deste aparelho mudaram */
+function syApply(M){const Y=S._sync,E=syEnt();let ch=false;for(const k in M)if((E[k]??null)!==M[k][1]){ch=true;break}if(!ch)for(const k in E)if(!M[k]){ch=true;break}
+ if(ch)syBuild(M);const m={};let hi=Y.hi||0;for(const k in M){m[k]=[M[k][1]===null?0:syHash(M[k][1]),M[k][0]];if(M[k][0]>hi)hi=M[k][0]}Y.m=m;Y.hi=hi;return ch}
+/* cifra (AES-GCM 256) com a palavra-passe de sincronização; comprime antes, se o navegador souber */
+async function syKey(pw,salt){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:SY_IT,hash:'SHA-256'},b,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
+const syImp=sk=>crypto.subtle.importKey('raw',syU8(sk),{name:'AES-GCM'},false,['encrypt','decrypt']);
+async function syZip(s,on){const ST=on?globalThis.CompressionStream:globalThis.DecompressionStream;if(!ST)throw new Error('z');return new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new ST('gzip'))).arrayBuffer())}
+async function syEnc(key,obj){const txt=JSON.stringify(obj);let b,z=0;try{b=await syZip(txt,true);z=1}catch(e){b=new TextEncoder().encode(txt)}const iv=crypto.getRandomValues(new Uint8Array(12));return{iv:syB64(iv),z,ct:syB64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,b))}}
+async function syDec(key,man,ct){let b;try{b=await crypto.subtle.decrypt({name:'AES-GCM',iv:syU8(man.iv)},key,syU8(ct))}catch(e){throw new Error('senha')}return JSON.parse(man.z?new TextDecoder().decode(await syZip(b,false)):new TextDecoder().decode(b))}
+/* ligação ao Firebase (carregado só quando é preciso, a partir da Google) */
+function syCfgParse(t){const o={};String(t||'').replace(/(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)\s*["']?\s*:\s*["']([^"']+)["']/g,(_,k,v)=>{o[k]=v.trim()});return o.apiKey&&o.authDomain&&o.projectId&&o.appId?o:null}
+async function syFB(){if(window.SY_MOCK)return SYN.fb=window.SY_MOCK;if(SYN.fb)return SYN.fb;if(SYN.ld)return SYN.ld;
+ SYN.ld=(async()=>{const c=VAULT.meta().fb;if(!c)throw new Error('cfg');const u='https://www.gstatic.com/firebasejs/'+SY_FB+'/';
+  const[A,Au,F]=await Promise.all(['app','auth','firestore'].map(n=>import(u+'firebase-'+n+'.js')));
+  const app=A.getApps().length?A.getApp():A.initializeApp(c),auth=Au.getAuth(app),db=F.getFirestore(app),ref=(uid,id)=>F.doc(db,'utilizadores',uid,'planner',id);
+  const rd=async(g,uid)=>{const s=await g(ref(uid,'estado'));const man=s.exists()?s.data():null,ch=[];if(man)for(let i=0;i<man.n;i++){const c=await g(ref(uid,'c'+i));ch.push(c.exists()?c.data().d:'')}return{man,data:ch.join('')}};
+  return SYN.fb={
+   user:()=>new Promise(r=>{const un=Au.onAuthStateChanged(auth,x=>{un();r(x)},()=>r(null))}),
+   login:()=>Au.signInWithPopup(auth,new Au.GoogleAuthProvider()).then(r=>r.user),
+   logout:()=>Au.signOut(auth),
+   peek:async uid=>{const s=await F.getDoc(ref(uid,'estado'));return s.exists()?s.data():null},
+   get:uid=>rd(r=>F.getDoc(r),uid),
+   tx:(uid,fn)=>F.runTransaction(db,async t=>{const{man,data}=await rd(r=>t.get(r),uid);const out=await fn(man,data);if(!out)return null;
+    const parts=[];for(let i=0;i<out.data.length;i+=SY_CH)parts.push(out.data.slice(i,i+SY_CH));out.man.n=parts.length;
+    t.set(ref(uid,'estado'),out.man);parts.forEach((d,i)=>t.set(ref(uid,'c'+i),{d}));if(man)for(let i=parts.length;i<man.n;i++)t.delete(ref(uid,'c'+i));return out.man})}})();
+ try{return await SYN.ld}catch(e){SYN.ld=null;throw e}}
+async function syUser(){const fb=await syFB();if(SYN.u===undefined)SYN.u=await fb.user();return SYN.u}
+const syOn=()=>navigator.onLine!==false;
+const syBusyUI=()=>($('#dlg')&&$('#dlg').open)||($('#cfg')&&$('#cfg').open);
+/* o ciclo de sincronização: junta o que há na nuvem com o que há aqui, registo a registo; ganha a alteração mais recente */
+async function syRun(force){if(!SYN)return;const Y=S._sync;if(!Y||!Y.sk)return;if(SYN.busy){SYN.again=true;return}
+ if(!syOn()){syStat('off');return}if(!force&&syBusyUI()){syLater(10000);return}
+ SYN.busy=true;syStat('run');
+ try{const fb=await syFB(),u=await syUser();if(!u){syStat('auth');return}if(u.uid!==Y.uid){syStat('outra');return}
+  syTouch();
+  if(!Y.dirty&&!force){const man=await fb.peek(u.uid);if(!man||man.rev===Y.rev){if(!man)Y.dirty=true;else{syStat('ok');return}}}
+  const key=await syImp(Y.sk),L=syLocal();let M=null,rev=Y.rev||0;
+  await fb.tx(u.uid,async(man,data)=>{let Rm={};if(man){if(man.salt!==Y.salt)throw new Error('chave');if(data)Rm=(await syDec(key,man,data)).e||{}}
+   M=syPrune(syMerge(L,Rm));rev=man?man.rev||0:0;if(man&&syEq(M,Rm))return null;rev++;
+   const enc=await syEnc(key,{e:M});return{man:{v:1,salt:Y.salt,rev,iv:enc.iv,z:enc.z,at:Date.now(),dev:SYN.dev},data:enc.ct}});
+  syTouch();const M2=syMerge(syLocal(),M),mais=!syEq(M2,M);
+  const ch=syApply(M2);Y.rev=rev;Y.dirty=mais;Y.last=Date.now();if(window.VAULT)VAULT.save(S);
+  if(ch)syRedraw();syStat('ok');if(mais)syLater(3000)}
+ catch(e){const c=String(e&&(e.code||e.message)||e);syStat(c==='senha'||c==='chave'?'chave':/unavailable|network|offline|Failed to fetch|import/i.test(c)?'off':'err',c)}
+ finally{SYN.busy=false;if(SYN.again){SYN.again=false;syLater(1500)}}}
+function syRedraw(){if($('#dlg')&&$('#dlg').open){SYN.redraw=true;return}R();if($('#cfg')&&$('#cfg').open){PF=S.perfil;$('#pf').innerHTML=pfFields();$('#tms').innerHTML=temaList()}}
+function syLater(ms){if(!SYN)return;clearTimeout(SYN.tm);SYN.tm=setTimeout(()=>syRun(),ms)}
+function sySaved(){if(!SYN||!S._sync||!S._sync.sk)return;if(syTouch()){syStat('pend');syLater(15000)}}
+/* estado visível: ícone da nuvem no topo e texto nas definições */
+const SY_TX={ok:'Sincronizado',run:'A sincronizar…',pend:'Alterações por enviar',off:'Sem rede: as alterações ficam guardadas aqui e são enviadas quando houver internet',auth:'Tens de voltar a entrar com a conta Google',outra:'Entraste com outra conta Google, diferente da que está ligada a este planner',chave:'A palavra-passe de sincronização já não corresponde à da nuvem. Desliga e volta a ligar este aparelho.',err:'Não consegui sincronizar'};
+function syStat(s,det){if(!SYN)return;SYN.st={s,det,t:Date.now()};const b=$('#sy');if(b){const Y=S._sync,lig=!!(Y&&Y.sk);b.hidden=!lig;if(lig){const h=Y.last?new Date(Y.last).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'';b.dataset.s=s;b.title=SY_TX[s]+(s==='ok'&&h?' às '+h:'');b.setAttribute('aria-label','Sincronização: '+b.title);b.querySelector('span').textContent=s==='ok'?h:s==='run'?'…':s==='pend'?'•':s==='off'?'sem rede':'!'}}
+ const z=$('#syst');if(z)z.textContent=syTxt()}
+function syTxt(){const Y=S._sync,st=SYN&&SYN.st||{};if(!Y||!Y.sk)return'';const h=Y.last?new Date(Y.last):null,q=h?(h.toDateString()===new Date().toDateString()?'hoje':h.toLocaleDateString('pt-PT'))+' às '+h.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'ainda não';
+ return(SY_TX[st.s]||'Ligado')+(st.s==='err'&&st.det?' ('+st.det+')':'')+'. Última sincronização: '+q+'.'}
+function synHTML(){const m=VAULT.meta(),Y=S._sync;
+ if(!window.PWA&&!window.SY_MOCK)return`<p class="mu">A sincronização entre aparelhos só funciona na app instalada (a versão no GitHub Pages). Esta pré-visualização no Claude não pode ligar-se ao Firebase.</p>`;
+ if(!m.fb)return`<p class="mu">Para o tablet e o PC terem sempre os mesmos dados, liga o planner ao teu projeto Firebase. Cola aqui o bloco <b>firebaseConfig</b> que copiaste da consola do Firebase (só tens de fazer isto uma vez em cada aparelho).</p><label>Configuração do Firebase<textarea id="syc" rows="6" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, projectId: &quot;…&quot;, … };"></textarea></label><p id="sye" class="mu" role="alert"></p><div class="ac"><button class="b" data-a="syconf">Guardar configuração</button></div>`;
+ const conta=SYN&&SYN.u?`<p class="mu">Conta Google: <b>${esc(SYN.u.email||'')}</b></p>`:'';
+ if(Y&&Y.sk)return`${conta||`<p class="mu">Conta Google: <b>${esc(Y.email||'')}</b></p>`}<p id="syst" class="mu" role="status">${esc(syTxt())}</p><p class="mu" style="font-size:14px">Sincroniza sozinho quando abres o planner, quando voltas a ter internet e uns segundos depois de cada alteração. Os dados vão cifrados com a palavra-passe de sincronização: a Google só guarda texto ilegível.</p>
+<div class="ac">${SYN&&SYN.u===null?'<button class="b" data-a="sylogin">Entrar com Google</button>':'<button class="b" data-a="synow">Sincronizar agora</button>'}<button class="g" data-a="syoff">Desligar este aparelho</button></div><p id="sye" class="mu" role="alert"></p>`;
+ if(!SYN||!SYN.u)return`<p class="mu">Configuração do Firebase guardada (projeto <b>${esc(m.fb.projectId)}</b>). Agora entra com a tua conta Google pessoal.</p><div class="ac"><button class="b" data-a="sylogin">Entrar com Google</button><button class="g" data-a="sycfgx">Apagar configuração</button></div><p id="sye" class="mu" role="alert"></p>`;
+ if(SYN.man===undefined)return conta+`<p class="mu">A verificar se já há dados na nuvem…</p>`;
+ if(!SYN.man)return conta+`<p class="mu">A nuvem ainda está vazia: este é o primeiro aparelho. Cria uma <b>palavra-passe de sincronização</b> (pode ser igual à do planner). Vais precisar dela uma vez em cada aparelho que ligares.</p><p class="lkw"><b>Importante:</b> se a esqueceres, os dados da nuvem não podem ser lidos. Os dados deste aparelho continuam seguros.</p><label>Palavra-passe de sincronização (mínimo 8 caracteres)<input type="password" id="syp1" autocomplete="new-password"></label><label>Repete a palavra-passe<input type="password" id="syp2" autocomplete="new-password"></label><p id="sye" class="mu" role="alert"></p><div class="ac"><button class="b" data-a="sylink">Ligar e enviar os dados</button><button class="g" data-a="syout">Sair da conta</button></div>`;
+ const d=new Date(SYN.man.at||Date.now());
+ return conta+`<p class="mu">Já há dados na nuvem, enviados ${d.toLocaleDateString('pt-PT')} às ${d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})}${SYN.man.dev?' ('+esc(SYN.man.dev)+')':''}. Escreve a palavra-passe de sincronização que criaste no outro aparelho.</p><label>Palavra-passe de sincronização<input type="password" id="syp1" autocomplete="current-password"></label>
+<fieldset class="syo"><legend>O que fazer com os dados que já estão neste aparelho?</legend><label class="ck"><input type="radio" name="sym" value="sub" checked> <span><b>Substituir pelos da nuvem</b> (recomendado se este aparelho é novo ou só tem os exemplos)</span></label><label class="ck"><input type="radio" name="sym" value="jun"> <span><b>Juntar</b> os deste aparelho aos da nuvem (se o mesmo registo existir nos dois, fica o deste aparelho)</span></label></fieldset>
+<p id="sye" class="mu" role="alert"></p><div class="ac"><button class="b" data-a="sylink">Ligar este aparelho</button><button class="g" data-a="syout">Sair da conta</button></div>`}
+const syDraw=()=>{const z=$('#syn');if(z)z.innerHTML=synHTML()},syErr=t=>{const e=$('#sye');if(e)e.textContent=t};
+const syDev=()=>{const u=navigator.userAgent||'';return/Android/i.test(u)?(/Mobile/i.test(u)?'telemóvel Android':'tablet Android'):/iPad/i.test(u)?'iPad':/iPhone/i.test(u)?'iPhone':/Windows/i.test(u)?'PC Windows':/Mac/i.test(u)?'Mac':'outro aparelho'};
+async function syPrep(){if(!SYN||(!window.PWA&&!window.SY_MOCK)||!VAULT.meta().fb)return;try{await syUser();if(SYN.u&&!(S._sync&&S._sync.sk)&&SYN.man===undefined){SYN.man=await SYN.fb.peek(SYN.u.uid);}}catch(e){syErr('Não consegui contactar o Firebase. Verifica a internet e a configuração.')}syDraw()}
+function syConf(){const c=syCfgParse($('#syc').value);if(!c)return syErr('Não encontrei a configuração. Cola o bloco completo, com apiKey, authDomain, projectId e appId.');VAULT.setMeta({fb:c});SYN.fb=null;SYN.ld=null;SYN.u=undefined;syDraw();syPrep()}
+async function syLogin(){syErr('A abrir a janela da Google…');try{const fb=SYN.fb||await syFB();SYN.u=await fb.login();SYN.man=undefined;const Y=S._sync;if(Y&&Y.sk){if(SYN.u.uid!==Y.uid){syErr('Esta conta não é a que está ligada a este planner ('+(Y.email||'')+').');return}syDraw();syRun(true);return}syDraw();SYN.man=await fb.peek(SYN.u.uid);syDraw()}
+ catch(e){const c=String(e&&e.code||e&&e.message||e);syErr(/popup-blocked/.test(c)?'O navegador bloqueou a janela. Carrega outra vez em «Entrar com Google».':/popup-closed|cancelled/.test(c)?'A janela foi fechada antes de terminares.':/unauthorized-domain/.test(c)?'Falta autorizar este endereço no Firebase (Authentication → Settings → Authorized domains).':'Não consegui entrar ('+c+').')}}
+async function syLink(){const fb=SYN.fb,u=SYN.u,man=SYN.man,pw=$('#syp1').value,b=$('[data-a=sylink]');if(!fb||!u)return;
+ if(!man){if(pw.length<8)return syErr('A palavra-passe tem de ter pelo menos 8 caracteres.');if(pw!==$('#syp2').value)return syErr('As duas palavras-passe não são iguais.')}
+ b.disabled=true;syErr('A preparar a cifra… (pode demorar uns segundos)');
+ try{const salt=man?syU8(man.salt):crypto.getRandomValues(new Uint8Array(16)),key=await syKey(pw,salt),sk=syB64(await crypto.subtle.exportKey('raw',key)),base={sk,salt:syB64(salt),uid:u.uid,email:u.email||'',m:{},rev:0,hi:0,dirty:true};
+  if(!man){S._sync=base;syTouch();await syRun(true)}
+  else{const{man:mm,data}=await fb.get(u.uid),Rm=(await syDec(key,mm,data)).e||{};let hi=0;for(const k in Rm)if(Rm[k][0]>hi)hi=Rm[k][0];
+   if(($('[name=sym]:checked')||{}).value==='jun'){S._sync={...base,hi};syTouch();await syRun(true)}
+   else{S._sync={...base,rev:mm.rev,hi,dirty:false,last:Date.now()};syApply(Rm);if(window.VAULT)VAULT.save(S);syRedraw();syStat('ok')}}
+  SYN.man=undefined;syDraw();syStat(SYN.st&&SYN.st.s||'ok')}
+ catch(e){b.disabled=false;syErr(e&&e.message==='senha'?'Palavra-passe de sincronização errada.':'Não consegui ligar ('+(e&&(e.code||e.message)||e)+').')}}
+async function syOff(){const b=$('[data-a=syoff]');if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmar? Os dados ficam neste aparelho';return}
+ delete S._sync;if(window.VAULT)VAULT.save(S);try{if(SYN.fb)await SYN.fb.logout()}catch(e){}SYN.u=undefined;SYN.man=undefined;syStat('ok');syDraw()}
+function syCfgX(){VAULT.setMeta({fb:null});SYN.fb=null;SYN.ld=null;SYN.u=undefined;syDraw()}
+async function syOut(){try{if(SYN.fb)await SYN.fb.logout()}catch(e){}SYN.u=null;SYN.man=undefined;syDraw()}
+function syAct(a){if(a==='syconf')syConf();else if(a==='sylogin')syLogin();else if(a==='sylink')syLink();else if(a==='synow')syRun(true);else if(a==='syoff')syOff();else if(a==='sycfgx')syCfgX();else if(a==='syout')syOut();else return false;return true}
+SYN={dev:syDev(),st:{}};
+if(window.VAULT&&(window.PWA||window.SY_MOCK)){
+ addEventListener('online',()=>syRun());
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syRun();else if(S._sync&&S._sync.dirty)syRun()});
+ setInterval(()=>{if(!document.hidden)syRun()},120000);
+ if(S._sync&&S._sync.sk){syStat('run');setTimeout(()=>syRun(),1200)}}
+$('#dlg').addEventListener('close',()=>{if(SYN&&SYN.redraw){SYN.redraw=false;R()}});
