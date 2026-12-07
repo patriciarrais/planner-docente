@@ -1,6 +1,6 @@
 /* Planner Docente — service worker (funcionamento sem internet) */
-const VERSAO='planner-1.0.0';
-const NUCLEO=['./','index.html','app.js','manifest.webmanifest','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png'];
+const VERSAO='planner-1.1.0';
+const NUCLEO=['./','index.html','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','icon-maskable-512.png'];
 const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
 const EXTRA='planner-extra',tempo=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(VERSAO);await c.addAll(NUCLEO.map(u=>new Request(u,{cache:'reload'})));const x=await caches.open(EXTRA);await tempo(Promise.all(LIBS.map(u=>x.match(u).then(h=>h||fetch(u,{mode:'cors'}).then(r=>r.ok&&x.put(u,r))).catch(()=>{}))),8000)})()));
