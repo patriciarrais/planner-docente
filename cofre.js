@@ -1,0 +1,54 @@
+/* Planner Docente — cofre: palavra-passe, cifragem AES-GCM e arranque da app */
+/* ——— cofre: palavra-passe, cifragem AES-GCM e arranque da app ——— */
+(()=>{
+const K1='planner-docente-v1',K2='planner-docente-cofre',KM='planner-docente-meta',IT=600000,te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>{const a=new Uint8Array(u);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)},ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const FRACAS=['12345678','123456789','1234567890','password','palavrapasse','qwertyuiop','abcdefghij','benfica','sporting','portugal','professor','professora','planner'];
+const forte=p=>{if(p.length<10)return'A palavra-passe tem de ter pelo menos 10 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar (ex.: «comboio-santarem-7h15»).';const l=p.toLowerCase();if(new Set(p).size<5||FRACAS.some(w=>l.includes(w)&&l.length<w.length+4)||/^(\d+|[a-z]+)$/i.test(p)&&p.length<14)return'Essa palavra-passe é fácil de adivinhar. Junta palavras, números ou símbolos (ex.: «comboio-santarem-7h15»).';return''};window.PWFORTE=forte;
+const meta=()=>{try{return JSON.parse(ls.get(KM))||{}}catch(e){return{}}},setMeta=o=>ls.set(KM,JSON.stringify({...meta(),...o}));
+const stored=()=>{try{return JSON.parse(ls.get(K2))}catch(e){return null}};
+async function derive(pw,salt,it){const b=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(key,salt,it,obj){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(obj)));return{app:'planner-docente',formato:1,kdf:'PBKDF2-SHA256',it,salt:b64(salt),iv:b64(iv),ct:b64(ct),data:new Date().toISOString()}}
+async function unseal(env,pw){if(!env||env.app!=='planner-docente'||!env.ct)throw new Error('formato');const salt=ub(env.salt),it=env.it||IT,key=await derive(pw,salt,it);let pt;try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(env.iv)},key,ub(env.ct))}catch(e){throw new Error('senha')}return{key,salt,it,data:JSON.parse(td.decode(pt))}}
+let K=null,SALT=null,ITER=IT,seq=0;
+const V=window.VAULT={data:null,meta,setMeta,unseal,
+ save(S){if(!K)return Promise.resolve();const my=++seq;return seal(K,SALT,ITER,S).then(e=>{if(my===seq&&!ls.set(K2,JSON.stringify(e))&&V.onErr)V.onErr()})},
+ lock(){location.reload()},
+ exportar:S=>seal(K,SALT,ITER,S),
+ async change(cur,nw,S){try{await unseal(stored(),cur)}catch(e){return false}const salt=crypto.getRandomValues(new Uint8Array(16));K=await derive(nw,salt,IT);SALT=salt;ITER=IT;seq++;ls.set(K2,JSON.stringify(await seal(K,SALT,ITER,S)));return true}};
+const box=document.getElementById('lock'),$=s=>box.querySelector(s),body=document.body;
+const shw='<label class="ck"><input type="checkbox" data-shw> Mostrar a palavra-passe</label>';
+const impHTML=t=>`<div class="lkimp"><p class="mu">${t}</p><label>Ficheiro da cópia (.json)<input type="file" id="lkfile" accept=".json,application/json"></label><label>Palavra-passe da cópia<input type="password" id="lkp3" autocomplete="current-password"></label><button type="button" class="g" id="lkimp">Repor a cópia</button></div>`;
+const ICON='<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="16" fill="var(--btn)"/><rect x="17" y="18" width="30" height="30" rx="5" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M17 27h30M25 13v9M39 13v9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M25 37l4 4 9-9" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const card=h=>`<div class="lkc"><div class="lki">${ICON}</div>${h}</div>`;
+let modo='';
+function ver(m){modo=m;body.classList.add('locked');box.hidden=false;
+ if(m==='abrir')box.innerHTML=card(`<h1>Olá de novo!</h1><p class="mu">Escreve a tua palavra-passe para abrires o planner.</p><form id="lkf"><label>Palavra-passe<input type="password" id="lkp1" autocomplete="current-password"></label>${shw}<p class="lke" role="alert"></p><button class="b">Desbloquear</button></form><details><summary>Esqueci-me da palavra-passe</summary><p class="mu">A palavra-passe não pode ser recuperada, porque é ela que cifra os teus dados. Podes repor uma cópia de segurança (com a palavra-passe dessa cópia) ou começar do zero.</p>${impHTML('')}<div id="lkzw"><button type="button" class="g" id="lkz">Começar do zero</button></div></details>`);
+ else if(m==='sem')box.innerHTML=card(`<h1>Não é possível abrir o planner aqui</h1><p class="mu">Este navegador não permite cifrar os dados. Abre o planner num navegador atualizado (Chrome, Edge, Samsung Internet, Safari ou Firefox).</p>`);
+ else box.innerHTML=card(`<h1>${m==='migrar'?'Protege o teu planner':'Bem-vindo ao Planner Docente'}</h1><p class="mu">${m==='migrar'?'Os teus dados vão passar a ficar cifrados com uma palavra-passe.':'Começa por criar uma palavra-passe.'} Tudo o que registares fica cifrado com ela, neste aparelho e nas cópias de segurança, e sem ela ninguém consegue ler os dados.</p><p class="lkw"><b>Importante:</b> se a esqueceres, não há forma de a recuperar. Guarda-a num sítio seguro.</p><form id="lkf"><label>Palavra-passe (mínimo 10 caracteres)<input type="password" id="lkp1" autocomplete="new-password"></label><label>Repete a palavra-passe<input type="password" id="lkp2" autocomplete="new-password"></label>${shw}<p class="lke" role="alert"></p><button class="b">Criar palavra-passe e continuar</button></form>${m==='novo'?`<details><summary>Já usas o planner noutro aparelho?</summary>${impHTML('Repõe aqui a cópia de segurança que exportaste no outro aparelho. A palavra-passe da cópia passa a ser a deste aparelho.')}</details>`:''}`);
+ const f=$('#lkp1');if(f)setTimeout(()=>f.focus(),50)}
+const ocupado=(b,on,t)=>{if(!b)return;b.disabled=on;if(t)b.textContent=t};
+box.addEventListener('change',e=>{if(e.target.dataset.shw!==undefined)box.querySelectorAll('input[type=password],input[data-pw]').forEach(i=>{i.type=e.target.checked?'text':'password';i.dataset.pw=1})});
+box.addEventListener('submit',async e=>{e.preventDefault();const b=$('#lkf .b'),p1=$('#lkp1').value,msg=t=>{$('.lke').textContent=t};
+ if(modo==='abrir'){const M=meta(),esp=(M.fu||0)-Date.now();if(esp>0)return msg('Demasiadas tentativas erradas. Por segurança, espera '+(esp>90000?Math.ceil(esp/60000)+' minutos':Math.ceil(esp/1000)+' segundos')+' antes de tentares outra vez.');ocupado(b,true,'A abrir…');try{const r=await unseal(stored(),p1);K=r.key;SALT=r.salt;ITER=r.it;setMeta({fx:0,fu:0});arranca(r.data)}catch(x){if(x.message==='senha'){const n=(meta().fx||0)+1,w=n>=5?Math.min(900000,30000*2**(n-5)):0;setMeta({fx:n,fu:w?Date.now()+w:0});msg(w?'Palavra-passe errada ('+n+' tentativas). Espera '+(w>=60000?Math.round(w/60000)+' min':w/1000+' s')+' antes de tentares de novo.':'Palavra-passe errada. Tenta outra vez.'+(n>=3?' Atenção: a partir da 5.ª tentativa errada, o planner obriga a esperar.':''))}else msg('Não consegui abrir os dados guardados.');ocupado(b,false,'Desbloquear');$('#lkp1').select()}return}
+ const p2=$('#lkp2').value;{const f=forte(p1);if(f)return msg(f)}if(p1!==p2)return msg('As duas palavras-passe não são iguais.');
+ ocupado(b,true,'A preparar…');SALT=crypto.getRandomValues(new Uint8Array(16));ITER=IT;K=await derive(p1,SALT,IT);
+ let d=null;if(modo==='migrar'){try{d=JSON.parse(ls.get(K1))}catch(x){}}
+ if(!ls.set(K2,JSON.stringify(await seal(K,SALT,ITER,d)))){msg('Não consegui guardar neste navegador. Verifica se não estás numa janela privada.');ocupado(b,false,'Criar palavra-passe e continuar');return}
+ ls.del(K1);arranca(d)});
+box.addEventListener('click',async e=>{const t=e.target;
+ if(t.id==='lkimp'){const w=t.closest('.lkimp'),m=w.querySelector('.mu'),fi=$('#lkfile').files[0],pw=$('#lkp3').value,say=x=>{m.textContent=x;m.setAttribute('role','alert')};if(!fi)return say('Escolhe primeiro o ficheiro da cópia.');if(fi.size>50e6)return say('Este ficheiro é demasiado grande para ser uma cópia do planner.');ocupado(t,true,'A abrir a cópia…');
+  try{const r=await unseal(JSON.parse(await fi.text()),pw);K=r.key;SALT=r.salt;ITER=r.it;ls.set(K2,JSON.stringify(await seal(K,SALT,ITER,r.data)));ls.del(K1);setMeta({bk:new Date().toISOString()});arranca(r.data)}catch(x){say(x.message==='senha'?'A palavra-passe não corresponde a esta cópia.':'Este ficheiro não é uma cópia de segurança do planner.');ocupado(t,false,'Repor a cópia')}}
+ else if(t.id==='lkz'){$('#lkzw').innerHTML='<p class="lkw">Isto apaga todos os dados do planner neste aparelho. Escreve APAGAR para confirmar.</p><input id="lkzc" aria-label="Escreve APAGAR para confirmar"><div class="ac"><button type="button" class="g" id="lkzok">Apagar e começar do zero</button></div>'}
+ else if(t.id==='lkzok'){if(($('#lkzc').value||'').trim().toUpperCase()==='APAGAR'){ls.del(K2);ls.del(K1);ver('novo')}else $('#lkzc').focus()}});
+let ult=Date.now();
+function arranca(d){V.data=d;box.hidden=true;box.innerHTML='';body.classList.remove('locked');
+ const s=document.createElement('script');s.src='app.js?v='+(window.APP_VER||'1');document.body.appendChild(s);
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+ ['pointerdown','keydown','wheel','touchstart'].forEach(n=>addEventListener(n,()=>{ult=Date.now()},{passive:true}));
+ const chk=()=>{const m=+(meta().auto??15);if(m>0&&Date.now()-ult>m*60000)V.lock()};setInterval(chk,20000);let oc=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){oc=Date.now();return}if(meta().hid&&oc&&Date.now()-oc>60000)return V.lock();chk()})}
+if(!(window.crypto&&crypto.subtle))ver('sem');else if(stored())ver('abrir');else ver(ls.get(K1)?'migrar':'novo');
+/* app instalável: service worker e aviso de nova versão */
+if(window.PWA&&'serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(reg=>{const aviso=w=>{const b=document.getElementById('upd');if(!b)return;b.hidden=false;b.querySelector('button').onclick=()=>w.postMessage('skip')};const segue=w=>w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)aviso(w)});if(reg.waiting&&navigator.serviceWorker.controller)aviso(reg.waiting);segue(reg.installing);reg.addEventListener('updatefound',()=>segue(reg.installing));setInterval(()=>reg.update().catch(()=>{}),3600000)}).catch(()=>{});const tinha=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(tinha&&!rl){rl=true;location.reload()}})}
+})();
