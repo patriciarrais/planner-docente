@@ -1,5 +1,5 @@
 /* Planner Docente — service worker (funcionamento sem internet) */
-const VERSAO='planner-1.7.1';
+const VERSAO='planner-1.8.0';
 const NUCLEO=['./','index.html','cofre.js','app.js','manifest.webmanifest','icone-p-180.png','icone-p-192.png','icone-p-512.png','icone-p-maskable-512.png'];
 const LIBS=['xlsx.full.min.js','pdf.min.js','pdf.worker.min.js'];
 const EXTRA='planner-extra',tempo=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
